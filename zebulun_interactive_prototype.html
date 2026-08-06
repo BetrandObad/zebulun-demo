@@ -1,0 +1,772 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Zebulun Logistics — Interactive Prototype</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+  :root{--navy:#0B1F3A; --navy-2:#12294D; --gold:#C9A227; --bg:#F3F1EA; --surface:#FFFFFF; --ink:#141A24; --muted:#6B7280; --line:#E4E0D4; --ok:#2F7D5C; --warn:#C98A1E; --info:#2E5FA3;}
+  *{box-sizing:border-box;}
+  body{margin:0; background:#1a1a1a; font-family:'Inter',sans-serif; color:var(--ink); min-height:100vh; display:flex; flex-direction:column; align-items:center;}
+
+  @media (min-width: 700px){
+    body{
+      background: radial-gradient(circle at 50% 0%, #2a2a2a, #0f0f0f 70%);
+      padding: 48px 20px;
+      justify-content: center;
+    }
+    .demo-banner{ position: fixed; top: 0; left: 0; right: 0; z-index: 300; }
+    .phone-shell{
+      border-radius: 44px;
+      border: 12px solid #050505;
+      box-shadow: 0 40px 100px rgba(0,0,0,.6), 0 0 0 2px #2a2a2a;
+      margin-top: 30px;
+    }
+  }
+
+  .demo-banner{width:100%; background:#3a2a0a; color:#f0c96a; text-align:center; font-family:'JetBrains Mono',monospace; font-size:11px; padding:7px; letter-spacing:.04em;}
+
+  .phone-shell{width:390px; max-width:100vw; background:var(--bg); min-height:100vh; position:relative; overflow:hidden; box-shadow:0 0 60px rgba(0,0,0,.5);}
+  .screen{display:none; min-height:100vh; flex-direction:column;}
+  .screen.active{display:flex;}
+
+  /* ---- shared bits ---- */
+  .topbar{background:var(--navy); padding:14px 16px; display:flex; align-items:center; justify-content:space-between; color:#fff;}
+  .topbar .title{font-family:'Sora'; font-size:15px; font-weight:700;}
+  .topbar .back{font-size:13px; color:var(--gold); cursor:pointer; background:none; border:none; font-family:'Inter'; font-weight:600;}
+  .shield{width:38px; height:38px; border-radius:10px; background:var(--gold); display:flex; align-items:center; justify-content:center; font-family:'Sora'; font-weight:800; color:var(--navy); font-size:16px;}
+
+  input, select{font-family:'Inter'; font-size:13px; width:100%; padding:10px 12px; border:1px solid var(--line); border-radius:9px; background:#fff; color:var(--ink);}
+  label{font-size:11px; font-weight:600; color:var(--navy); display:block; margin-bottom:5px;}
+  .field{margin-bottom:12px;}
+  button.primary{width:100%; background:var(--gold); color:var(--navy); border:none; border-radius:10px; padding:12px; font-family:'Sora'; font-weight:700; font-size:13.5px; cursor:pointer;}
+  button.primary:active{opacity:.85;}
+  .error{color:#C0392B; font-size:11px; margin-top:8px; display:none;}
+  .helper{background:#F6EFD9; border-radius:9px; padding:10px 12px; font-size:10.5px; color:var(--navy); margin-top:14px; line-height:1.6;}
+  .helper b{display:block; font-size:9.5px; text-transform:uppercase; letter-spacing:.04em; color:var(--warn); margin-bottom:3px;}
+
+  /* ---- landing ---- */
+  #screen-landing{background:linear-gradient(180deg,var(--navy),var(--navy-2)); align-items:center; justify-content:center; padding:40px 26px;}
+  #screen-landing .shield{width:52px; height:52px; font-size:22px; margin-bottom:12px;}
+  #screen-landing h1{font-family:'Sora'; color:#fff; font-size:19px; margin:0 0 3px;}
+  #screen-landing .tag{font-family:'JetBrains Mono'; font-size:10.5px; color:var(--gold); margin-bottom:24px;}
+  .land-card{background:#fff; border-radius:16px; padding:20px; width:100%;}
+  .divider{display:flex; align-items:center; gap:10px; margin:16px 0; color:var(--muted); font-size:10px;}
+  .divider::before, .divider::after{content:''; flex:1; height:1px; background:var(--line);}
+  .staff-link{display:block; text-align:center; font-size:12px; font-weight:600; color:var(--navy); border:1px solid var(--line); border-radius:9px; padding:11px; background:none; width:100%; cursor:pointer;}
+
+  /* ---- login ---- */
+  #screen-login{background:linear-gradient(180deg,var(--navy),var(--navy-2)); align-items:center; justify-content:center; padding:40px 26px;}
+  .login-card{background:#fff; border-radius:16px; padding:22px; width:100%;}
+
+  /* ---- admin ---- */
+  .admin-shell{flex:1; display:flex; flex-direction:column;}
+  .tabbar{display:flex; background:var(--navy); padding:0 4px;}
+  .tabbar button{flex:1; background:none; border:none; color:rgba(255,255,255,.55); font-family:'Inter'; font-size:10.5px; font-weight:600; padding:11px 2px; cursor:pointer; border-bottom:2px solid transparent;}
+  .tabbar button.on{color:var(--gold); border-color:var(--gold);}
+
+  .panels-wrap{flex:1; display:flex; flex-direction:column; overflow:hidden;}
+  .bottombar{display:flex; background:var(--navy); border-top:1px solid rgba(255,255,255,.08); padding:6px 4px 8px;}
+  .bottombar button{flex:1; background:none; border:none; color:rgba(255,255,255,.5); font-family:'Inter'; font-size:9.5px; font-weight:600; padding:6px 2px; cursor:pointer; display:flex; flex-direction:column; align-items:center; gap:3px;}
+  .bottombar button .ic{font-size:18px;}
+  .bottombar button.on{color:var(--gold);}
+  .panel{display:none; padding:16px; flex:1;}
+  .panel.on{display:block;}
+  .panel h2{font-family:'Sora'; font-size:16px; color:var(--navy); margin:0 0 14px;}
+  table{width:100%; border-collapse:collapse; font-size:11.5px;}
+  th{text-align:left; color:var(--muted); font-weight:600; font-size:9.5px; text-transform:uppercase; padding:7px 4px; border-bottom:1px solid var(--line);}
+  td{padding:9px 4px; border-bottom:1px solid var(--line);}
+  .code{font-family:'JetBrains Mono'; font-size:10.5px; color:var(--navy);}
+  .badge{font-size:9px; font-weight:600; padding:3px 8px; border-radius:20px; white-space:nowrap;}
+  .b-transit{background:#FCEFD8; color:var(--warn);}
+  .b-delivered{background:#E3F1EA; color:var(--ok);}
+
+  .price-box{margin-top:14px; background:var(--navy); border-radius:11px; padding:14px; display:flex; justify-content:space-between; align-items:center;}
+  .price-box .l{color:rgba(255,255,255,.6); font-size:10.5px;}
+  .price-box .v{font-family:'Sora'; color:var(--gold); font-size:22px; font-weight:800;}
+  .est-line{background:var(--surface); border:1px solid var(--line); border-radius:9px; padding:9px 12px; font-size:10.5px; color:var(--muted); margin-top:8px;}
+
+  .setting-row{display:flex; justify-content:space-between; align-items:center; padding:10px 0; border-bottom:1px solid var(--line); gap:10px;}
+  .setting-row .l{font-size:12px; font-weight:600; color:var(--ink);}
+  .setting-row .s{font-size:10px; color:var(--muted);}
+  .setting-row input{width:80px; text-align:right; font-family:'JetBrains Mono'; padding:6px 8px;}
+  .save-note{font-size:10px; color:var(--ok); text-align:center; margin-top:10px; opacity:0; transition:opacity .3s;}
+  .save-note.show{opacity:1;}
+
+  /* ---- rider ---- */
+  .rider-shell{flex:1; display:flex; flex-direction:column;}
+  .parcel-card{background:#fff; border-radius:12px; padding:13px; margin-bottom:14px; border:1px solid var(--line);}
+  .parcel-card .flags{display:flex; justify-content:space-between; font-size:9.5px; color:var(--muted); margin-bottom:6px;}
+  .stepper{display:flex; flex-direction:column;}
+  .step{display:flex; gap:10px; align-items:flex-start; padding-bottom:16px; position:relative;}
+  .step::before{content:''; position:absolute; left:8px; top:20px; bottom:0; width:2px; background:var(--line);}
+  .step:last-child::before{display:none;}
+  .step .dot{width:19px; height:19px; border-radius:50%; background:var(--bg); border:2px solid var(--line); flex-shrink:0; display:flex; align-items:center; justify-content:center; font-size:9.5px; cursor:pointer;}
+  .step.done .dot{background:var(--ok); border-color:var(--ok); color:#fff;}
+  .step.current .dot{background:var(--gold); border-color:var(--gold);}
+  .step .t{font-size:12.5px; font-weight:600;}
+  .step .s{font-size:10.5px; color:var(--muted);}
+
+  /* ---- tracking result ---- */
+  .status-big{text-align:center; margin:14px 0 6px;}
+  .status-big .v{font-family:'Sora'; font-weight:800; font-size:18px; color:var(--warn);}
+  .status-big .s{font-size:10.5px; color:var(--muted);}
+  .map-box{background:#fff; border:1px solid var(--line); border-radius:10px; padding:18px 12px 10px; margin:12px 0;}
+  .map-line{position:relative; height:2px; background:repeating-linear-gradient(90deg,var(--line) 0 5px, transparent 5px 9px); margin:16px 6px 6px;}
+  .map-flag{position:absolute; top:-9px; width:18px; height:18px; border-radius:50%; background:var(--navy); display:flex; align-items:center; justify-content:center; font-size:9px; color:#fff;}
+  .map-flag.start{left:-4px;} .map-flag.end{right:-4px; background:var(--ok);}
+  .map-pin{position:absolute; top:-15px; width:16px; height:16px; border-radius:50% 50% 50% 0; background:var(--gold); transform:rotate(-45deg); border:2px solid var(--navy-2);}
+  .map-labels{display:flex; justify-content:space-between; font-size:9.5px; color:var(--muted); margin-top:4px;}
+  .condition-box{background:#F6EFD9; border-radius:9px; padding:9px 11px; font-size:10.5px; color:var(--navy); margin:12px 0;}
+  .condition-box b{display:block; font-size:9px; text-transform:uppercase; color:var(--warn); margin-bottom:2px;}
+  .contact-btn{width:100%; background:#25D366; color:#fff; border:none; border-radius:10px; padding:11px; font-weight:700; font-size:12px; margin-top:14px; cursor:pointer;}
+  .not-found{text-align:center; padding:40px 20px; color:var(--muted);}
+  .not-found .big{font-size:32px; margin-bottom:10px;}
+  @keyframes pulse{0%,100%{opacity:1;} 50%{opacity:.4;}}
+
+  /* ---- animations ---- */
+  .screen.active{animation:screenFade .25s ease;}
+  @keyframes screenFade{from{opacity:0; transform:translateY(6px);} to{opacity:1; transform:translateY(0);}}
+  .panel.on{animation:panelFade .2s ease;}
+  @keyframes panelFade{from{opacity:0; transform:translateY(4px);} to{opacity:1; transform:translateY(0);}}
+  button, .staff-link, .contact-btn, .action-btn{transition:transform .12s ease, opacity .12s ease;}
+  button:active, .staff-link:active, .contact-btn:active{transform:scale(.96); opacity:.9;}
+  .bottombar button{transition:color .18s ease, transform .18s ease;}
+  .bottombar button.on{transform:translateY(-2px);}
+  .bottombar button .ic{transition:transform .18s ease;}
+  .bottombar button.on .ic{transform:scale(1.15);}
+  .step .dot{transition:background .25s ease, border-color .25s ease, transform .15s ease;}
+  .step .dot:active{transform:scale(.85);}
+  .parcel-card{transition:transform .12s ease, box-shadow .12s ease;}
+  .parcel-card[onclick]:active{transform:scale(.98);}
+
+  /* ---- modal ---- */
+  .modal-overlay{display:none; position:fixed; inset:0; background:rgba(11,31,58,.55); z-index:50; align-items:flex-end; justify-content:center; animation:overlayFade .2s ease;}
+  .modal-overlay.show{display:flex;}
+  @keyframes overlayFade{from{opacity:0;} to{opacity:1;}}
+  .modal-card{background:#fff; border-radius:20px 20px 0 0; padding:22px; width:100%; max-width:390px; max-height:80vh; overflow-y:auto; animation:modalUp .25s ease;}
+  @keyframes modalUp{from{transform:translateY(30px); opacity:0;} to{transform:translateY(0); opacity:1;}}
+
+  /* ---- toast ---- */
+  .toast{position:fixed; top:-60px; left:50%; transform:translateX(-50%); background:var(--navy); color:#fff; padding:12px 20px; border-radius:11px; font-size:12px; font-weight:600; z-index:100; box-shadow:0 8px 24px rgba(0,0,0,.25); transition:top .35s cubic-bezier(.34,1.56,.64,1); max-width:90%; text-align:center;}
+  .toast.show{top:20px;}
+
+  /* ---- about button ---- */
+  .about-btn{background:none; border:none; color:rgba(255,255,255,.5); font-size:11px; cursor:pointer; padding:4px 8px;}
+</style>
+</head>
+<body>
+
+<div id="splash" style="position:fixed; inset:0; background:var(--navy); z-index:200; display:flex; flex-direction:column; align-items:center; justify-content:center; transition:opacity .5s ease;">
+  <div style="width:64px; height:64px; border-radius:16px; background:var(--gold); display:flex; align-items:center; justify-content:center; font-family:'Sora'; font-weight:800; color:var(--navy); font-size:26px; margin-bottom:14px;">Z</div>
+  <div style="font-family:'Sora'; color:#fff; font-weight:700; font-size:17px;">Zebulun Logistics</div>
+  <div style="font-family:'JetBrains Mono'; color:var(--gold); font-size:10px; margin-top:4px;">UNDER HIS SHIELD. ON HIS PATH</div>
+</div>
+
+<div class="demo-banner">⚠ PROTOTYPE FOR DEMONSTRATION ONLY — NOT THE REAL SYSTEM</div>
+
+<div class="phone-shell">
+
+  <!-- LANDING -->
+  <div class="screen active" id="screen-landing">
+    <div class="shield">Z</div>
+    <h1>Zebulun Logistics</h1>
+    <div class="tag">TRACK A PARCEL</div>
+    <div class="land-card">
+      <label>Tracking code</label>
+      <div class="field"><input id="trackInput" placeholder="e.g. ZB-4471" style="text-transform:uppercase;"></div>
+      <button class="primary" onclick="trackParcel()">Track</button>
+      <div class="error" id="trackError">Tracking code not found — try ZB-4471 or ZB-4468</div>
+      <div class="divider">staff</div>
+      <button class="staff-link" onclick="showScreen('login')">Staff Login →</button>
+    </div>
+    <div class="helper" style="background:rgba(255,255,255,.08); color:#fff;">
+      <b style="color:var(--gold)">Demo tracking codes</b>
+      ZB-4471 — In Transit<br>ZB-4468 — Delivered
+    </div>
+    <div style="width:100%; margin-top:14px;">
+      <div style="font-size:9px; color:rgba(255,255,255,.5); text-transform:uppercase; letter-spacing:.05em; margin-bottom:6px;">Recently tracked on this device</div>
+      <div onclick="document.getElementById('trackInput').value='ZB-4468'; trackParcel();" style="cursor:pointer; background:rgba(255,255,255,.08); border-radius:8px; padding:8px 11px; font-family:'JetBrains Mono'; font-size:11px; color:#fff; margin-bottom:6px; display:flex; justify-content:space-between;">ZB-4468 <span style="color:rgba(255,255,255,.5); font-family:'Inter';">Delivered</span></div>
+      <div onclick="document.getElementById('trackInput').value='ZB-4471'; trackParcel();" style="cursor:pointer; background:rgba(255,255,255,.08); border-radius:8px; padding:8px 11px; font-family:'JetBrains Mono'; font-size:11px; color:#fff; display:flex; justify-content:space-between;">ZB-4471 <span style="color:rgba(255,255,255,.5); font-family:'Inter';">In Transit</span></div>
+    </div>
+    <button class="about-btn" style="margin-top:16px; color:rgba(255,255,255,.4);" onclick="openModal('aboutModal')">ⓘ About</button>
+  </div>
+
+  <!-- LOGIN -->
+  <div class="screen" id="screen-login">
+    <div class="login-card">
+      <div class="field"><label>Phone number</label><input id="loginPhone" placeholder="6XX XXX XXX"></div>
+      <div class="field"><label>Password</label><input id="loginPass" type="password" placeholder="••••••••"></div>
+      <button class="primary" onclick="doLogin()">Log in</button>
+      <div class="error" id="loginError">Phone or password not recognized — check the demo credentials below</div>
+      <div class="helper">
+        <b>Demo Admin</b>670000001 / demo123
+        <div style="height:8px;"></div>
+        <b>Demo Rider</b>670000002 / demo123
+      </div>
+      <button class="staff-link" style="margin-top:12px; border:none; color:var(--muted);" onclick="showScreen('landing')">← Back</button>
+    </div>
+  </div>
+
+  <!-- ADMIN -->
+  <div class="screen" id="screen-admin">
+    <div class="topbar">
+      <span class="title">Zebulun Admin</span>
+      <div><button class="about-btn" onclick="openModal('aboutModal')">ⓘ About</button><button class="back" onclick="logout()">Log out</button></div>
+    </div>
+    <div class="panels-wrap">
+      <div class="admin-shell" style="flex:1; overflow-y:auto;">
+        <div class="panel on" id="admin-dash">
+          <h2>Active Orders</h2>
+          <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; margin-bottom:16px;">
+            <div style="background:#fff; border:1px solid var(--line); border-radius:10px; padding:10px; text-align:center;"><div style="font-family:'Sora'; font-weight:800; font-size:20px; color:var(--navy);">2</div><div style="font-size:9px; color:var(--muted);">ACTIVE</div></div>
+            <div style="background:#fff; border:1px solid var(--line); border-radius:10px; padding:10px; text-align:center;"><div style="font-family:'Sora'; font-weight:800; font-size:20px; color:var(--navy);">2</div><div style="font-size:9px; color:var(--muted);">RIDERS FREE</div></div>
+            <div style="background:#fff; border:1px solid var(--line); border-radius:10px; padding:10px; text-align:center;"><div style="font-family:'Sora'; font-weight:800; font-size:20px; color:var(--navy);">6</div><div style="font-size:9px; color:var(--muted);">DELIVERED TODAY</div></div>
+          </div>
+          <table>
+            <tr><th>Code</th><th>Route</th><th>Status</th><th></th></tr>
+            <tr style="cursor:pointer;" onclick="openOrderModal('ZB-4471')"><td class="code">ZB-4471</td><td>Akwa → Bonapriso</td><td><span class="badge b-transit">In Transit</span></td><td><button onclick="event.stopPropagation(); sendUpdate('ZB-4471','In Transit')" style="background:var(--navy); color:#fff; border:none; border-radius:6px; padding:5px 8px; font-size:9px; font-weight:600; cursor:pointer;">🔔 Send</button></td></tr>
+            <tr style="cursor:pointer;" onclick="openOrderModal('ZB-4470')"><td class="code">ZB-4470</td><td>Bali → Ndogbong</td><td><span class="badge b-transit">In Transit</span></td><td><button onclick="event.stopPropagation(); sendUpdate('ZB-4470','In Transit')" style="background:var(--navy); color:#fff; border:none; border-radius:6px; padding:5px 8px; font-size:9px; font-weight:600; cursor:pointer;">🔔 Send</button></td></tr>
+          </table>
+          <div style="font-size:9.5px; color:var(--muted); margin-top:8px;">Tap a row for full order details</div>
+          <div id="notifStatus" style="margin-top:6px; font-size:10.5px; color:var(--muted);"></div>
+        </div>
+        <div class="panel" id="admin-new">
+          <h2>New Order</h2>
+          <div class="field">
+            <label>Tracking code <span id="codeMode" style="font-weight:400; color:var(--ok); font-size:10px;">🔢 Auto-generated</span></label>
+            <input id="newCode" value="ZB-4472" readonly>
+            <button type="button" onclick="toggleCodeMode()" style="background:none; border:none; color:var(--info); font-size:10.5px; font-weight:600; padding:6px 0; cursor:pointer;">Enter manually instead →</button>
+          </div>
+          <div class="field"><label>Pickup location</label><input value="Akwa, Rue Joss"></div>
+          <div class="field"><label>Drop-off location</label><input value="Bonapriso, Rue Njo-Njo"></div>
+          <div class="field"><label>Package description</label><input placeholder="e.g. Documents, phone charger, food"></div>
+          <div class="field"><label>Weight (kg) <span style="font-weight:400; color:var(--muted);">— optional</span></label><input type="number" placeholder="e.g. 2.5"></div>
+          <div class="field">
+            <label>Distance (km) <span id="distMode" style="font-weight:400; color:var(--ok); font-size:10px;">📍 Auto-calculated from addresses</span></label>
+            <input id="calcDist" type="number" value="6.4" oninput="recalc()" readonly>
+            <button type="button" onclick="toggleDistMode()" style="background:none; border:none; color:var(--info); font-size:10.5px; font-weight:600; padding:6px 0; cursor:pointer;">Enter manually instead →</button>
+          </div>
+          <div class="field"><label>Item size</label>
+            <select id="calcSize" onchange="recalc()">
+              <option value="0">Small</option>
+              <option value="300" selected>Medium</option>
+              <option value="700">Large</option>
+            </select>
+          </div>
+          <div class="field"><label>Assign rider</label>
+            <select id="assignRider">
+              <option>Samuel Etame — Free now</option>
+              <option>Foka Blaise — Free now</option>
+              <option disabled>Ngo Priscille — Inactive</option>
+            </select>
+          </div>
+          <div class="price-box"><div><div class="l">Calculated price</div><div class="v" id="calcPrice">—</div></div></div>
+          <div class="est-line">Estimated delivery window: <b id="calcWindow" style="color:var(--navy)">—</b></div>
+          <div class="save-note show" style="color:var(--muted); margin-top:10px;">Live-calculated from Settings — try editing the Settings tab, then come back here.</div>
+          <button onclick="confirmAndAssign()" style="width:100%; background:var(--navy); color:#fff; border:none; border-radius:10px; padding:12px; font-family:'Sora'; font-weight:700; font-size:13px; margin-top:14px; cursor:pointer;">Confirm &amp; Assign Order</button>
+        </div>
+        <div class="panel" id="admin-riders">
+          <h2>Riders</h2>
+          <button onclick="document.getElementById('newRiderForm').style.display='block'" style="width:100%; background:var(--gold); color:var(--navy); border:none; border-radius:9px; padding:10px; font-weight:700; font-size:12px; margin-bottom:14px; cursor:pointer;">+ Register Rider</button>
+          <div id="newRiderForm" style="display:none; background:#fff; border:1px solid var(--line); border-radius:10px; padding:12px; margin-bottom:14px;">
+            <div class="field" style="text-align:center;">
+              <label>Profile photo</label>
+              <div id="riderPhotoPreview" style="width:56px; height:56px; border-radius:50%; background:var(--bg); border:2px dashed var(--line); display:flex; align-items:center; justify-content:center; margin:0 auto 8px; font-size:20px; color:var(--muted); overflow:hidden;">📷</div>
+              <input type="file" accept="image/*" id="riderPhotoInput" onchange="previewRiderPhoto(this)" style="font-size:10.5px;">
+            </div>
+            <div class="field"><label>Full name</label><input placeholder="e.g. Nguema Paul"></div>
+            <div class="field"><label>Phone number</label><input placeholder="6XX XXX XXX"></div>
+            <div class="field"><label>Temporary password</label><input placeholder="Set a starting password"></div>
+            <div class="field">
+              <label>Rider ID <span id="ridIdMode" style="font-weight:400; color:var(--ok); font-size:10px;">🔢 Auto-generated</span></label>
+              <input id="newRiderId" value="R-0013" readonly>
+              <button type="button" onclick="toggleRiderIdMode()" style="background:none; border:none; color:var(--info); font-size:10.5px; font-weight:600; padding:6px 0; cursor:pointer;">Enter manually instead →</button>
+            </div>
+            <button onclick="document.getElementById('newRiderForm').style.display='none'" style="width:100%; background:var(--navy); color:#fff; border:none; border-radius:8px; padding:9px; font-weight:600; font-size:11.5px; cursor:pointer;">Save Rider</button>
+          </div>
+          <div id="riderList"></div>
+          <div style="font-size:10px; color:var(--muted); margin-top:10px;">Tap a rider in the real build to reset their password, deactivate their account, or update their photo.</div>
+        </div>
+        <div class="panel" id="admin-settings">
+          <h2>Settings — Pricing &amp; Estimates</h2>
+          <div class="setting-row"><div><div class="l">Base tariff</div><div class="s">Starting price</div></div><input id="s_base" type="number" value="1000" oninput="recalc()"></div>
+          <div class="setting-row"><div><div class="l">Rate per km</div><div class="s">Added on top</div></div><input id="s_perkm" type="number" value="150" oninput="recalc()"></div>
+          <div class="setting-row"><div><div class="l">Best-case speed</div><div class="s">km/h, light traffic</div></div><input id="s_best" type="number" value="25" oninput="recalc()"></div>
+          <div class="setting-row"><div><div class="l">Worst-case speed</div><div class="s">km/h, heavy traffic</div></div><input id="s_worst" type="number" value="12" oninput="recalc()"></div>
+          <div class="save-note show" style="color:var(--ok);">✓ Changes apply immediately — check the New Order tab</div>
+        </div>
+        <div class="panel" id="admin-history">
+          <h2>All Orders</h2>
+          <table>
+            <tr><th>Code</th><th>Route</th><th>Est.</th><th>Actual</th><th>Status</th></tr>
+            <tr><td class="code">ZB-4468</td><td>Akwa→Makepe</td><td>15-30m</td><td>22m</td><td><span class="badge b-delivered">Delivered</span></td></tr>
+            <tr><td class="code">ZB-4455</td><td>Akwa→Bonapriso</td><td>15-30m</td><td>41m</td><td><span class="badge b-delivered">Delivered</span></td></tr>
+          </table>
+        </div>
+      </div>
+      <div class="bottombar">
+        <button class="on" onclick="showTab('admin','dash')"><span class="ic">🏠</span>Dash</button>
+        <button onclick="showTab('admin','new')"><span class="ic">➕</span>Order</button>
+        <button onclick="showTab('admin','riders')"><span class="ic">🏍️</span>Riders</button>
+        <button onclick="showTab('admin','settings')"><span class="ic">⚙️</span>Settings</button>
+        <button onclick="showTab('admin','history')"><span class="ic">🕘</span>History</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- RIDER -->
+  <div class="screen" id="screen-rider">
+    <div class="topbar">
+      <span class="title">Zebulun Rider</span>
+      <div><button class="about-btn" onclick="openModal('aboutModal')">ⓘ About</button><button class="back" onclick="logout()">Log out</button></div>
+    </div>
+    <div class="panels-wrap">
+      <div class="rider-shell" style="flex:1; overflow-y:auto;">
+        <div class="panel on" id="rider-active" style="padding:16px;"></div>
+        <div class="panel" id="rider-profile" style="padding:16px;">
+          <h2 style="font-family:'Sora'; font-size:15px; color:var(--navy); margin:0 0 14px;">My Profile</h2>
+          <div style="text-align:center; margin-bottom:16px;">
+            <div style="width:64px; height:64px; border-radius:50%; background:var(--navy); color:var(--gold); display:flex; align-items:center; justify-content:center; font-family:'Sora'; font-weight:800; font-size:24px; margin:0 auto 10px;">SE</div>
+            <div style="font-family:'Sora'; font-weight:700; font-size:14px; color:var(--navy);">Samuel Etame</div>
+            <div style="font-size:10.5px; color:var(--muted);">Rider ID: R-0010</div>
+          </div>
+          <div class="setting-row"><div class="l">Phone number</div><div style="font-family:'JetBrains Mono'; font-size:11.5px; color:var(--navy);">670 000 010</div></div>
+          <div class="setting-row"><div class="l">Deliveries completed</div><div style="font-family:'JetBrains Mono'; font-size:11.5px; color:var(--navy);">22</div></div>
+          <div class="setting-row"><div class="l">Status</div><span class="badge b-delivered">Active</span></div>
+          <div style="font-size:10px; color:var(--muted); margin-top:12px;">Name, phone, and photo are set by the admin. Contact dispatch if anything needs correcting.</div>
+        </div>
+        <div class="panel" id="rider-history" style="padding:16px;">
+          <h2 style="font-family:'Sora'; font-size:15px; color:var(--navy); margin:0 0 12px;">My Deliveries</h2>
+          <div class="parcel-card"><div class="flags">ZB-4468<span style="color:var(--ok); font-weight:600;">Delivered</span></div><div style="font-size:11px; color:var(--muted);">Akwa → Makepe · 1 Aug · 22 min</div></div>
+          <div class="parcel-card"><div class="flags">ZB-4460<span style="color:var(--ok); font-weight:600;">Delivered</span></div><div style="font-size:11px; color:var(--muted);">Bali → Deido · 30 Jul · 18 min</div></div>
+          <div class="parcel-card"><div class="flags">ZB-4455<span style="color:var(--ok); font-weight:600;">Delivered</span></div><div style="font-size:11px; color:var(--muted);">Akwa → Bonapriso · 29 Jul · 41 min</div></div>
+        </div>
+      </div>
+      <div class="bottombar">
+        <button class="on" onclick="showTab('rider','active')"><span class="ic">🚚</span>Active</button>
+        <button onclick="showTab('rider','profile')"><span class="ic">👤</span>Profile</button>
+        <button onclick="showTab('rider','history')"><span class="ic">🕘</span>History</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TRACKING RESULT -->
+  <div class="screen" id="screen-track">
+    <div class="topbar">
+      <span class="title">Order <span id="trkCode"></span></span>
+      <button class="back" onclick="showScreen('landing')">Close</button>
+    </div>
+    <div class="panels-wrap">
+      <div style="flex:1; overflow-y:auto;">
+        <div class="panel on" id="track-current" style="padding:16px;">
+          <div id="trkBody"></div>
+        </div>
+        <div class="panel" id="track-history" style="padding:16px;">
+          <h2 style="font-family:'Sora'; font-size:15px; color:var(--navy); margin:0 0 4px;">Recently Tracked</h2>
+          <div style="font-size:10px; color:var(--muted); margin-bottom:12px;">Remembered on this device only — not an account history</div>
+          <div class="parcel-card" style="cursor:pointer;" onclick="document.getElementById('trackInput').value='ZB-4468'; trackParcel();"><div class="flags">ZB-4468<span style="color:var(--ok); font-weight:600;">Delivered</span></div><div style="font-size:11px; color:var(--muted);">Akwa → Makepe · 1 Aug</div></div>
+          <div class="parcel-card" style="cursor:pointer;" onclick="document.getElementById('trackInput').value='ZB-4471'; trackParcel();"><div class="flags">ZB-4471<span style="color:var(--warn); font-weight:600;">In Transit</span></div><div style="font-size:11px; color:var(--muted);">Akwa → Bonapriso · Today</div></div>
+        </div>
+      </div>
+      <div class="bottombar">
+        <button class="on" onclick="showTab('track','current')"><span class="ic">📦</span>This Parcel</button>
+        <button onclick="showTab('track','history')"><span class="ic">🕘</span>History</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- RIDER DETAIL MODAL (admin view) -->
+  <div class="modal-overlay" id="riderModal" onclick="if(event.target===this) closeRiderModal()">
+    <div class="modal-card" id="riderModalBody"></div>
+  </div>
+
+  <!-- ORDER DETAIL MODAL (admin view) -->
+  <div class="modal-overlay" id="orderModal" onclick="if(event.target===this) closeModal('orderModal')">
+    <div class="modal-card" id="orderModalBody"></div>
+  </div>
+
+  <!-- ABOUT MODAL (shared) -->
+  <div class="modal-overlay" id="aboutModal" onclick="if(event.target===this) closeModal('aboutModal')">
+    <div class="modal-card">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+        <div class="shield" style="width:34px; height:34px; font-size:14px;">Z</div>
+        <button onclick="closeModal('aboutModal')" style="background:none; border:none; font-size:18px; color:var(--muted); cursor:pointer;">✕</button>
+      </div>
+      <div style="font-family:'Sora'; font-weight:700; font-size:15px; color:var(--navy); margin-bottom:2px;">Zebulun Logistics</div>
+      <div style="font-size:11px; color:var(--muted); font-style:italic; margin-bottom:14px;">Under His Shield. On His Path</div>
+      <div style="font-size:11.5px; color:var(--ink); line-height:1.6; margin-bottom:14px;">Fast, reliable courier and delivery service in Douala. For support, reach us directly:</div>
+      <div style="background:var(--bg); border-radius:9px; padding:10px 12px; font-size:11px; color:var(--navy); margin-bottom:16px;">📞 673 930 829</div>
+      <div style="border-top:1px solid var(--line); padding-top:12px; font-size:9.5px; color:var(--muted); text-align:center;">App v1.0 (Basic) · Powered by BEOJEKUBOB:DataSolutions</div>
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div id="toast" class="toast"></div>
+
+</div>
+
+<script>
+
+  const users = {
+    "670000001": {pass:"demo123", role:"admin"},
+    "670000002": {pass:"demo123", role:"rider"}
+  };
+  const orders = {
+    "ZB-4471": {route:"Akwa → Bonapriso", status:"In Transit", statusColor:"var(--warn)", updated:"3 min ago",
+      condition:"Good — no visible damage", window:"15–30 min", price:"1,850 XAF", description:"Documents, A4 envelope",
+      weight:"0.4 kg", size:"Medium", sender:"Chantal M.", receiver:"Ivan B.",
+      steps:[["Received","8:50 AM, 2 Aug",true],["Collected","9:12 AM, 2 Aug",true],["In Transit","\u201cPassing Bonapriso now\u201d",false,true],["Delivered","Pending",false]]},
+    "ZB-4470": {route:"Bali → Ndogbong", status:"In Transit", statusColor:"var(--warn)", updated:"8 min ago",
+      condition:"Good — no visible damage", window:"20–35 min", price:"2,100 XAF", description:"Small electronics",
+      weight:"1.1 kg", size:"Medium", sender:"Rostand K.", receiver:"Aurelie N.",
+      steps:[["Received","9:20 AM, 2 Aug",true],["Collected","9:35 AM, 2 Aug",true],["In Transit","On the way",false,true],["Delivered","Pending",false]]},
+    "ZB-4468": {route:"Akwa → Makepe", status:"Delivered", statusColor:"var(--ok)", updated:"1 Aug, 2:32pm",
+      condition:"Good — no visible damage", window:"15–30 min (actual: 22 min)", price:"1,600 XAF", description:"Phone charger, small box",
+      weight:"0.3 kg", size:"Small", sender:"Chantal M.", receiver:"Paul E.",
+      steps:[["Received","1 Aug, 1:40pm",true],["Collected","1 Aug, 1:50pm",true],["In Transit","1 Aug, 2:05pm",true],["Delivered","1 Aug, 2:32pm",true]]}
+  };
+
+  const riders = {
+    "R-0010": {name:"Samuel Etame", phone:"670 000 010", active:true,
+      history:[
+        {code:"ZB-4468", route:"Akwa → Makepe", type:"Documents", duration:"22 min", date:"1 Aug", status:"Delivered"},
+        {code:"ZB-4460", route:"Bali → Deido", type:"Electronics", duration:"18 min", date:"30 Jul", status:"Delivered"},
+        {code:"ZB-4455", route:"Akwa → Bonapriso", type:"Food", duration:"41 min", date:"29 Jul", status:"Delivered"},
+      ]},
+    "R-0011": {name:"Foka Blaise", phone:"670 000 011", active:true,
+      history:[
+        {code:"ZB-4450", route:"Deido → Makepe", type:"Documents", duration:"19 min", date:"28 Jul", status:"Delivered"},
+        {code:"ZB-4441", route:"Akwa → Bali", type:"Clothing", duration:"25 min", date:"25 Jul", status:"Delivered"},
+      ]},
+    "R-0012": {name:"Ngo Priscille", phone:"670 000 012", active:false,
+      history:[
+        {code:"ZB-4390", route:"Makepe → Akwa", type:"Documents", duration:"31 min", date:"18 Jul", status:"Delivered"},
+      ]}
+  };
+
+  function initials(name){ return name.split(' ').map(w=>w[0]).join('').toUpperCase(); }
+
+  function renderRiderList(){
+    const box = document.getElementById('riderList');
+    box.innerHTML = Object.entries(riders).map(([id,r])=>`
+      <div class="parcel-card" style="display:flex; justify-content:space-between; align-items:center; cursor:pointer; ${r.active?'':'opacity:.6;'}" onclick="openRiderModal('${id}')">
+        <div style="display:flex; align-items:center; gap:10px;">
+          <div style="width:38px; height:38px; border-radius:50%; background:var(--navy); color:var(--gold); display:flex; align-items:center; justify-content:center; font-family:'Sora'; font-weight:700; font-size:13px; flex-shrink:0;">${initials(r.name)}</div>
+          <div><div style="font-weight:600; font-size:12.5px; color:var(--navy);">${r.name}</div><div style="font-size:10px; color:var(--muted);">${r.phone} · ${r.history.length} deliveries</div></div>
+        </div>
+        <span class="badge ${r.active?'b-delivered':''}" style="${r.active?'':'background:#F0E4E4; color:#A94442;'}">${r.active?'Active':'Inactive'}</span>
+      </div>`).join('');
+  }
+
+  function openModal(id){ document.getElementById(id).classList.add('show'); }
+  function closeModal(id){ document.getElementById(id).classList.remove('show'); }
+
+  function openRiderModal(id){
+    const r = riders[id];
+    document.getElementById('riderModalBody').innerHTML = `
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:14px;">
+        <div style="display:flex; align-items:center; gap:12px;">
+          <div style="width:56px; height:56px; border-radius:50%; background:var(--navy); color:var(--gold); display:flex; align-items:center; justify-content:center; font-family:'Sora'; font-weight:800; font-size:20px;">${initials(r.name)}</div>
+          <div><div style="font-family:'Sora'; font-weight:700; font-size:15px; color:var(--navy);">${r.name}</div><div style="font-size:10.5px; color:var(--muted);">${id} · ${r.phone}</div></div>
+        </div>
+        <button onclick="closeRiderModal()" style="background:none; border:none; font-size:18px; color:var(--muted); cursor:pointer;">✕</button>
+      </div>
+      <div style="display:flex; gap:8px; margin-bottom:16px;">
+        <button onclick="toast('Password reset link sent (demo)')" style="flex:1; background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:9px; font-size:11px; font-weight:600; color:var(--navy); cursor:pointer;">🔑 Reset Password</button>
+        <button onclick="toggleRiderActive('${id}')" style="flex:1; background:${r.active?'#F0E4E4':'#E3F1EA'}; border:none; border-radius:8px; padding:9px; font-size:11px; font-weight:600; color:${r.active?'#A94442':'var(--ok)'}; cursor:pointer;">${r.active?'⛔ Deactivate':'✓ Activate'}</button>
+      </div>
+      <div style="font-size:11px; font-weight:700; color:var(--navy); text-transform:uppercase; letter-spacing:.04em; margin-bottom:8px;">Delivery History</div>
+      ${r.history.map(h=>`
+        <div class="parcel-card">
+          <div class="flags">${h.code}<span style="color:var(--ok); font-weight:600;">${h.status}</span></div>
+          <div style="font-size:10.5px; color:var(--muted);">${h.route} · ${h.type} · ${h.duration} · ${h.date}</div>
+        </div>`).join('')}
+    `;
+    openModal('riderModal');
+  }
+  function closeRiderModal(){ closeModal('riderModal'); }
+
+  function openOrderModal(code){
+    const o = orders[code];
+    document.getElementById('orderModalBody').innerHTML = `
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+        <div style="font-family:'Sora'; font-weight:700; font-size:15px; color:var(--navy);">Order ${code}</div>
+        <button onclick="closeModal('orderModal')" style="background:none; border:none; font-size:18px; color:var(--muted); cursor:pointer;">✕</button>
+      </div>
+      <div class="status-big" style="margin:0 0 10px;"><div class="v" style="color:${o.statusColor}">${o.status}</div><div class="s">Updated ${o.updated}</div></div>
+      <div class="map-box">
+        <div class="map-line">
+          <div class="map-flag start">🚩</div>
+          <div class="map-pin" style="left:${o.status==='Delivered'?'92%':'58%'}"></div>
+          <div class="map-flag end">🏁</div>
+        </div>
+        <div class="map-labels"><span>${o.route.split(' → ')[0]}</span><span>${o.route.split(' → ')[1]}</span></div>
+      </div>
+      <div style="background:var(--bg); border-radius:9px; padding:11px 12px; margin:12px 0; font-size:11px; color:var(--ink); line-height:1.9;">
+        <div style="display:flex; justify-content:space-between;"><span style="color:var(--muted);">Sender</span><b>${o.sender}</b></div>
+        <div style="display:flex; justify-content:space-between;"><span style="color:var(--muted);">Receiver</span><b>${o.receiver}</b></div>
+        <div style="display:flex; justify-content:space-between;"><span style="color:var(--muted);">Package</span><b>${o.description}</b></div>
+        <div style="display:flex; justify-content:space-between;"><span style="color:var(--muted);">Size</span><b>${o.size}</b></div>
+        <div style="display:flex; justify-content:space-between;"><span style="color:var(--muted);">Weight</span><b>${o.weight}</b></div>
+        <div style="display:flex; justify-content:space-between;"><span style="color:var(--muted);">Price</span><b>${o.price}</b></div>
+        <div style="display:flex; justify-content:space-between;"><span style="color:var(--muted);">Est. window</span><b>${o.window}</b></div>
+      </div>
+      <div class="condition-box" style="margin-bottom:12px;"><b>Condition at pickup</b>${o.condition}</div>
+      <div style="font-size:11px; font-weight:700; color:var(--navy); text-transform:uppercase; letter-spacing:.04em; margin-bottom:8px;">Timeline</div>
+      <div class="stepper">${o.steps.map(([t,s,done,current])=>`
+        <div class="step ${done?'done':''} ${current?'current':''}">
+          <div class="dot">${done?'✓':''}</div>
+          <div><div class="t">${t}</div><div class="s">${s}</div></div>
+        </div>`).join('')}
+      </div>
+    `;
+    openModal('orderModal');
+  }
+  function toggleRiderActive(id){
+    riders[id].active = !riders[id].active;
+    toast(`${riders[id].name} is now ${riders[id].active ? 'Active' : 'Inactive'}`);
+    closeRiderModal();
+    renderRiderList();
+  }
+
+  function toast(msg){
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(window._toastTimer);
+    window._toastTimer = setTimeout(()=>t.classList.remove('show'), 2800);
+  }
+
+
+  function showScreen(id){
+    document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+    document.getElementById('screen-'+id).classList.add('active');
+    document.getElementById('loginError').style.display='none';
+    document.getElementById('trackError').style.display='none';
+    window.scrollTo(0, 0);
+  }
+  function showTab(area, tab){
+    document.querySelectorAll('#screen-'+area+' .tabbar button, #screen-'+area+' .bottombar button').forEach(b=>b.classList.remove('on'));
+    document.querySelectorAll('#screen-'+area+' .panel').forEach(p=>p.classList.remove('on'));
+    event.currentTarget.classList.add('on');
+    document.getElementById(area+'-'+tab).classList.add('on');
+    const scrollArea = document.querySelector('#screen-'+area+' .panels-wrap > div:first-child');
+    if(scrollArea) scrollArea.scrollTop = 0;
+  }
+  function doLogin(){
+    const phone = document.getElementById('loginPhone').value.trim();
+    const pass = document.getElementById('loginPass').value.trim();
+    const u = users[phone];
+    if(u && u.pass === pass){
+      showScreen(u.role);
+      if(u.role==='admin'){ recalc(); renderRiderList(); }
+      if(u.role==='rider') renderRiderActive();
+    } else {
+      document.getElementById('loginError').style.display='block';
+    }
+  }
+  function logout(){ showScreen('landing'); }
+
+  function recalc(){
+    const base = parseFloat(document.getElementById('s_base')?.value || 1000);
+    const perkm = parseFloat(document.getElementById('s_perkm')?.value || 150);
+    const best = parseFloat(document.getElementById('s_best')?.value || 25);
+    const worst = parseFloat(document.getElementById('s_worst')?.value || 12);
+    const dist = parseFloat(document.getElementById('calcDist')?.value || 6.4);
+    const size = parseFloat(document.getElementById('calcSize')?.value || 0);
+    const price = base + (perkm*dist) + size;
+    const tBest = Math.round((dist/best)*60);
+    const tWorst = Math.round((dist/worst)*60);
+    const priceEl = document.getElementById('calcPrice');
+    const winEl = document.getElementById('calcWindow');
+    if(priceEl) priceEl.textContent = price.toLocaleString()+' XAF';
+    if(winEl) winEl.textContent = tBest+'–'+tWorst+' min';
+  }
+
+  let riderStage = 1;
+  let riderActiveDelivery = null;   // null = nothing assigned yet
+  let justAssigned = false;
+
+  function toggleCodeMode(){
+    const input = document.getElementById('newCode');
+    const label = document.getElementById('codeMode');
+    if(input.hasAttribute('readonly')){
+      input.removeAttribute('readonly'); input.value=''; input.focus();
+      label.textContent = '✏️ Manual entry'; label.style.color = 'var(--warn)';
+    } else {
+      input.setAttribute('readonly', true); input.value = 'ZB-4472';
+      label.textContent = '🔢 Auto-generated'; label.style.color = 'var(--ok)';
+    }
+  }
+
+  function previewRiderPhoto(input){
+    if(input.files && input.files[0]){
+      const reader = new FileReader();
+      reader.onload = e => {
+        document.getElementById('riderPhotoPreview').innerHTML = `<img src="${e.target.result}" style="width:100%; height:100%; object-fit:cover;">`;
+      };
+      reader.readAsDataURL(input.files[0]);
+    }
+  }
+
+  setTimeout(() => {
+    const splash = document.getElementById('splash');
+    splash.style.opacity = '0';
+    setTimeout(() => splash.style.display = 'none', 500);
+  }, 1400);
+
+  function toggleRiderIdMode(){
+    const input = document.getElementById('newRiderId');
+    const label = document.getElementById('ridIdMode');
+    if(input.hasAttribute('readonly')){
+      input.removeAttribute('readonly'); input.value=''; input.focus();
+      label.textContent = '✏️ Manual entry'; label.style.color = 'var(--warn)';
+    } else {
+      input.setAttribute('readonly', true); input.value = 'R-0013';
+      label.textContent = '🔢 Auto-generated'; label.style.color = 'var(--ok)';
+    }
+  }
+
+  function confirmAndAssign(){
+    const code = document.getElementById('newCode').value || 'ZB-4472';
+    const riderSel = document.getElementById('assignRider').value;
+    const riderName = riderSel.split(' — ')[0];
+    riderActiveDelivery = {
+      code: code,
+      start: 'Akwa', end: 'Bonapriso',
+      window: document.getElementById('calcWindow').textContent,
+      stage: 0
+    };
+    justAssigned = true;
+    riderStage = 0;
+    toast(`✓ ${code} assigned to ${riderName}`);
+    if("Notification" in window){
+      if(Notification.permission === "granted"){
+        new Notification("New Delivery Assigned", {body: `${code}: ${riderName}, you have a new pickup at Akwa`});
+      } else if(Notification.permission !== "denied"){
+        Notification.requestPermission();
+      }
+    }
+  }
+
+  function renderRiderActive(){
+    const box = document.getElementById('rider-active');
+    if(!riderActiveDelivery){
+      box.innerHTML = `
+        <div style="text-align:center; padding:60px 20px; color:var(--muted);">
+          <div style="font-size:34px; margin-bottom:10px;">📭</div>
+          <div style="font-weight:600; color:var(--navy); font-size:13px; margin-bottom:4px;">No active delivery</div>
+          <div style="font-size:11px;">New assignments from dispatch will appear here automatically.</div>
+        </div>`;
+      return;
+    }
+    const d = riderActiveDelivery;
+    const newBadge = justAssigned ? `<div style="background:var(--gold); color:var(--navy); font-size:9.5px; font-weight:700; padding:4px 9px; border-radius:20px; display:inline-block; margin-bottom:8px; animation:pulse 1.5s ease-in-out 2;">🆕 NEW ASSIGNMENT</div>` : '';
+    box.innerHTML = `
+      ${newBadge}
+      <div class="parcel-card">
+        <div class="flags">🚩 ${d.start} (start)<span>${d.end} (end) 🏁</span></div>
+        <div style="font-size:12px; font-weight:600; color:var(--navy);">Order ${d.code}</div>
+        <div style="font-size:10px; color:var(--warn); font-weight:600; margin-top:4px;">Estimated window: ${d.window || '15–30 min'}</div>
+      </div>
+      <div class="stepper" id="riderStepper">
+        <div class="step ${riderStage>0?'done':'current'}" data-i="0"><div class="dot" onclick="riderAdvance(0)">${riderStage>0?'✓':''}</div><div><div class="t">Collected</div><div class="s">${riderStage>0?'Tap to undo':'Tap circle when picked up'}</div></div></div>
+        <div class="step ${riderStage>1?'done':(riderStage===1?'current':'')}" data-i="1"><div class="dot" onclick="riderAdvance(1)">${riderStage>1?'✓':''}</div><div><div class="t">In Transit</div><div class="s">${riderStage>1?'Done':'Tap circle to mark delivered'}</div></div></div>
+        <div class="step ${riderStage>2?'done':''}" data-i="2"><div class="dot"></div><div><div class="t">Delivered</div><div class="s">${riderStage>2?'Just now':'Pending'}</div></div></div>
+      </div>
+      <div class="field" style="margin-top:10px;"><label>Condition at pickup</label>
+        <select><option>Good</option><option>Fair</option><option>Damaged</option><option>Wet</option></select>
+      </div>
+      <div class="field"><label>Note (optional)</label><input placeholder="e.g. passing Bonapriso now"></div>
+    `;
+    justAssigned = false;
+  }
+  function sendUpdate(code, status){
+    const statusEl = document.getElementById('notifStatus');
+    if(!("Notification" in window)){
+      statusEl.textContent = "This browser doesn't support notifications.";
+      return;
+    }
+    if(Notification.permission === "granted"){
+      new Notification("Zebulun Logistics", {body: `${code}: your parcel is now ${status}`});
+      statusEl.textContent = `✓ Update sent for ${code} — customer notified in-app`;
+    } else if(Notification.permission !== "denied"){
+      Notification.requestPermission().then(perm=>{
+        if(perm === "granted"){
+          new Notification("Zebulun Logistics", {body: `${code}: your parcel is now ${status}`});
+          statusEl.textContent = `✓ Permission granted — update sent for ${code}`;
+        } else {
+          statusEl.textContent = "Notification permission was declined.";
+        }
+      });
+    } else {
+      statusEl.textContent = "Notifications are blocked for this site in your browser settings.";
+    }
+  }
+  function toggleDistMode(){
+    const input = document.getElementById('calcDist');
+    const label = document.getElementById('distMode');
+    if(input.hasAttribute('readonly')){
+      input.removeAttribute('readonly');
+      input.focus();
+      label.textContent = '✏️ Manual override';
+      label.style.color = 'var(--warn)';
+    } else {
+      input.setAttribute('readonly', true);
+      input.value = 6.4;
+      label.textContent = '📍 Auto-calculated from addresses';
+      label.style.color = 'var(--ok)';
+      recalc();
+    }
+  }
+  function riderAdvance(fromStage){
+    if(fromStage !== riderStage) return;
+    riderStage++;
+    renderRiderActive();
+  }
+
+  function trackParcel(){
+    const code = document.getElementById('trackInput').value.trim().toUpperCase();
+    const o = orders[code];
+    const err = document.getElementById('trackError');
+    if(!o){ err.style.display='block'; return; }
+    err.style.display='none';
+    document.querySelectorAll('#screen-track .bottombar button').forEach(b=>b.classList.remove('on'));
+    document.querySelectorAll('#screen-track .panel').forEach(p=>p.classList.remove('on'));
+    document.querySelector('#screen-track .bottombar button').classList.add('on');
+    document.getElementById('track-current').classList.add('on');
+    document.getElementById('trkCode').textContent = code;
+    const stepsHtml = o.steps.map(([t,s,done,current])=>`
+      <div class="step ${done?'done':''} ${current?'current':''}">
+        <div class="dot">${done?'✓':''}</div>
+        <div><div class="t">${t}</div><div class="s">${s}</div></div>
+      </div>`).join('');
+    document.getElementById('trkBody').innerHTML = `
+      <div class="status-big"><div class="v" style="color:${o.statusColor}">${o.status}</div><div class="s">Last updated ${o.updated}</div></div>
+      <div style="text-align:center; font-size:10.5px; color:var(--muted);">Estimated: <b style="color:var(--navy)">${o.window}</b></div>
+      <div class="map-box">
+        <div class="map-line">
+          <div class="map-flag start">🚩</div>
+          <div class="map-pin" style="left:${o.status==='Delivered'?'92%':'58%'}"></div>
+          <div class="map-flag end">🏁</div>
+        </div>
+        <div class="map-labels"><span>${o.route.split(' → ')[0]}</span><span>${o.route.split(' → ')[1]}</span></div>
+      </div>
+      <div class="condition-box"><b>Condition at pickup</b>${o.condition}</div>
+      <div style="background:#fff; border:1px solid var(--line); border-radius:9px; padding:11px 12px; margin-bottom:12px; font-size:10.5px; color:var(--ink); line-height:1.7;">
+        <div style="display:flex; justify-content:space-between;"><span style="color:var(--muted);">Package</span><b>${o.description}</b></div>
+        <div style="display:flex; justify-content:space-between;"><span style="color:var(--muted);">Price paid</span><b>${o.price}</b></div>
+      </div>
+      <div class="stepper">${stepsHtml}</div>
+      <button class="contact-btn" onclick="alert('Would open WhatsApp to Zebulun\\u2019s business number in the real app')">💬 Contact Zebulun on WhatsApp</button>
+    `;
+    showScreen('track');
+  }
+
+  recalc();
+</script>
+</body>
+</html>
